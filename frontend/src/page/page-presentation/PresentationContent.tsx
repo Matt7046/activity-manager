@@ -1,12 +1,11 @@
 "use client";
-import { navigateRouting } from "@/general/structure/Utils";
 import { Trans, useLingui } from "@lingui/react";
-import LinkNext from "next/link";
 import { useRouter } from "next/navigation";
 import BannerOpenSource from "../../components/ms-banner/Banner";
 import TechFooter from "../../components/ms-tech-footer/TechFooter";
 import { Button } from "@/components/ui/button";
 import { SectionName } from "../../general/structure/Constant";
+import { navigateRouting } from "@/general/structure/Utils";
 import "../../components/ms-presentation/Presentation.css";
 import "./PresentationContent.css";
 
@@ -44,9 +43,14 @@ const PresentationContent: React.FC = () => {
                   </Button>
 
                   <p className="personality-link-row mt-4 text-sm">
-                    <LinkNext href="/personality" className="personality-link underline">
+                    <a
+                      href="https://colorsdev.tech/personality"
+                      className="personality-link underline"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
                       {i18n._("personality_discover_link")}
-                    </LinkNext>
+                    </a>
                   </p>
                 </div>
               </div>
