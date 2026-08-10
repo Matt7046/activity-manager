@@ -65,42 +65,7 @@ services:
     networks:      
       - app-network
       
-  nginx:
-    image: nginx:latest
-    container_name: nginx
-    restart: always
-    volumes:
-      - ./nginx.conf:/etc/nginx/nginx.conf:ro
-      # App extra (Password Manager, ecc.): drop-in .conf senza toccare nginx.conf
-      - /root/nginx-apps:/etc/nginx/apps-enabled:ro
-      # Frontend web Password Manager
-      - /root/password-manager/web:/var/www/password-manager-web:ro
-      # Frontend web Mail Manager
-      - /root/mail-manager/web:/var/www/mail-manager-web:ro
-      # Sito aziendale colorsdev.tech
-      - /root/colorsdev-site/web:/var/www/colorsdev-web:ro
-      - /var/www/certbot:/var/www/certbot:ro
-      # FIX CERTIFICATI: Montiamo tutta la cartella e quella delle lib per i link simbolici
-      - /etc/letsencrypt:/etc/letsencrypt:ro
-      - /var/lib/letsencrypt:/var/lib/letsencrypt:ro
-    ports:
-      - "80:80"
-      - "443:443"
-    depends_on:
-      - frontend-1
-      - frontend-2
-      - image-service-1
-      - image-service-2
-      - user-point-service-1
-      - user-point-service-2
-      - activity-service-1
-      - activity-service-2
-      - auth-service-1
-      - auth-service-2
-      - notification-service-1
-      - notification-service-2
-    networks:
-      - app-network
+  # Edge nginx (80/443) è in colorsdev-site — non avviare nginx da AM.
 
   # --- MICROSERVIZI ---
   user-point-service-1:

@@ -1,29 +1,12 @@
 import { MetadataRoute } from 'next';
 
+/** Sitemap solo per rotte Activity Manager. Catalogo prodotti: https://colorsdev.tech/sitemap.xml */
 const sitemap = (): MetadataRoute.Sitemap => [
-  {
-    url: 'https://colorsdev.tech',
-    lastModified: new Date(),
-    changeFrequency: 'yearly',
-    priority: 1,
-  },
   {
     url: 'https://activity-manager.colorsdev.tech',
     lastModified: new Date(),
     changeFrequency: 'yearly',
-    priority: 0.8,
-  },
-   {
-    url: 'https://mail.colorsdev.tech',
-    lastModified: new Date(),
-    changeFrequency: 'yearly',
-    priority: 0.8,
-  },
-   {
-    url: 'https://password.colorsdev.tech',
-    lastModified: new Date(),
-    changeFrequency: 'yearly',
-    priority: 0.8,
+    priority: 1,
   },
   {
     url: 'https://activity-manager.colorsdev.tech/home',
