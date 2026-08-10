@@ -16,6 +16,16 @@ const nextConfig: NextConfig = {
       ],
     },
   ],
+  /** Contenuto spostato su colorsdev-site (edge). */
+  async redirects() {
+    return [
+      {
+        source: '/personality',
+        destination: 'https://colorsdev.tech/personality',
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

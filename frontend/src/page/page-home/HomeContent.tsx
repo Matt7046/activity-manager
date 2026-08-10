@@ -795,9 +795,14 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
                   </p>
                 )}
                 <p className="personality-annotation text-sm">
-                  <LinkNext href="/personality" className="register-link underline">
+                  <a
+                    href="https://colorsdev.tech/personality"
+                    className="register-link underline"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {i18n._("personality_discover_link")}
-                  </LinkNext>
+                  </a>
                 </p>
                 {!demoPanelOpen && (
                   <p className="personality-annotation text-sm">
