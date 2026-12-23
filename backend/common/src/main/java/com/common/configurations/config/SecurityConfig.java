@@ -6,7 +6,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
@@ -15,14 +17,21 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
 import org.springframework.security.web.server.SecurityWebFilterChain;
-import org.springframework.web.reactive.config.CorsRegistry;
-import org.springframework.web.reactive.config.WebFluxConfigurer;
+import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
+import org.springframework.security.web.server.csrf.CsrfWebFilter;
+import org.springframework.security.web.server.savedrequest.NoOpServerRequestCache;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.reactive.CorsConfigurationSource;
+import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import java.util.List;
 
 import com.common.configurations.structure.PropertiesKey;
 
 @Configuration
 @EnableWebFluxSecurity
-public class SecurityConfig implements WebFluxConfigurer {
+public class SecurityConfig {
 
     @Autowired
     PropertiesKey propertiesKey;
@@ -63,19 +72,28 @@ public class SecurityConfig implements WebFluxConfigurer {
     @Value("${app.page.address.reset.password}")
     private String resetPasswordAddress;
 
-    @Override
-    public void addCorsMappings(CorsRegistry registry) {
-
-        registry.addMapping("/**")
-                .allowedOrigins(address1, address2, address3)
-                .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
-                .allowedHeaders("*")
-                .allowCredentials(true);
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(List.of(address1, address2, address3));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(false);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 
     @Bean
     public SecurityWebFilterChain springSecurityFilterChain(ServerHttpSecurity http) {
+        ServerWebExchangeMatcher publicJsonEndpoints = ServerWebExchangeMatchers.pathMatchers(
+                HttpMethod.POST, tokenAddress, loginAddress, registerAddress, resetPasswordAddress);
         http
+                .securityContextRepository(NoOpServerSecurityContextRepository.getInstance())
+                .requestCache(cache -> cache.requestCache(NoOpServerRequestCache.getInstance()))
+                .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
+                .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
+                .logout(ServerHttpSecurity.LogoutSpec::disable)
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers(policyAddress).permitAll()
                         .pathMatchers(homeAddress).permitAll()
@@ -89,10 +107,32 @@ public class SecurityConfig implements WebFluxConfigurer {
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(Customizer.withDefaults()))
-                .cors(Customizer.withDefaults())
-                // API stateless: JWT Bearer, nessun cookie di sessione → CSRF non applicabile (Spring WebFlux).
-                // lgtm[java/spring-disabled-csrf-protection]
-                .csrf(ServerHttpSecurity.CsrfSpec::disable);
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .csrf(csrf -> csrf.requireCsrfProtectionMatcher(exchange ->
+                        CsrfWebFilter.DEFAULT_CSRF_MATCHER.matches(exchange).flatMap(match -> {
+                            if (!match.isMatch()) {
+                                return ServerWebExchangeMatcher.MatchResult.notMatch();
+                            }
+                            HttpHeaders headers = exchange.getRequest().getHeaders();
+                            // Bearer credentials are sent explicitly in a non-safelisted header,
+                            // and Spring must still validate them on every protected request.
+                            String authorization = headers.getFirst(HttpHeaders.AUTHORIZATION);
+                            if (authorization != null && authorization.regionMatches(true, 0, "Bearer ", 0, 7)
+                                    && !authorization.substring(7).isBlank()) {
+                                return ServerWebExchangeMatcher.MatchResult.notMatch();
+                            }
+                            // The four public endpoints only accept JSON DTOs. A browser cannot
+                            // send application/json cross-origin without the configured CORS check.
+                            // Simple form/text requests still require a real Spring CSRF token.
+                            MediaType contentType = headers.getContentType();
+                            if (contentType != null && MediaType.APPLICATION_JSON.includes(contentType)) {
+                                return publicJsonEndpoints.matches(exchange).flatMap(publicEndpoint ->
+                                        publicEndpoint.isMatch()
+                                                ? ServerWebExchangeMatcher.MatchResult.notMatch()
+                                                : ServerWebExchangeMatcher.MatchResult.match());
+                            }
+                            return ServerWebExchangeMatcher.MatchResult.match();
+                        })));
 
         return http.build();
     }
