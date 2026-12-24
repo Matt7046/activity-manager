@@ -1,5 +1,10 @@
 version: '3.8'
 
+# The HTTP server keystore is reserved for Elasticsearch.
+x-backend-environment: &backend-environment
+  ELASTIC_HTTP_KEYSTORE_PASSWORD: ""
+  RABBITMQ_DEFAULT_PASS: ""
+
 services:
   frontend-1:
     image: docker.io/matt7046/frontend:1.0.1
@@ -11,8 +16,6 @@ services:
     # In produzione Next.js gira sulla 3000
     expose:
       - "3000"
-    env_file:
-      - .env
     networks:
       app-network:
         aliases:
@@ -23,8 +26,6 @@ services:
     image: docker.io/matt7046/frontend:1.0.1
     expose:
       - "3000"
-    env_file:
-      - .env
     networks:
       app-network:
         aliases:
@@ -33,28 +34,33 @@ services:
 
   rabbitmq:
     image: rabbitmq:3-management
+    restart: unless-stopped
     container_name: rabbitmq
-    # Nessuna ports: — AMQP e management solo sulla rete Docker (non esposti su Internet).
-    # Opzionale sulla macchina host: "127.0.0.1:15672:15672" per la UI via SSH tunnel.
-    env_file:
-      - .env
+    # Keep the existing hostname and data volume when adopting an existing broker.
+    hostname: ${RABBITMQ_NODE_HOSTNAME:-rabbitmq}
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Set RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Set RABBITMQ_PASSWORD}
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
     networks:
       - app-network
 
   elasticsearch:
+    restart: unless-stopped
     image: docker.elastic.co/elasticsearch/elasticsearch:8.9.0
     container_name: elasticsearch
     environment:
       - discovery.type=single-node
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
-      - ELASTIC_PASSWORD=password
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:?Set ELASTIC_PASSWORD}
       - xpack.security.enabled=true
       - xpack.security.http.ssl.enabled=true
       - xpack.security.http.ssl.keystore.path=certs/elastic-certificates.p12
-      - xpack.security.http.ssl.keystore.password=password
+      - xpack.security.http.ssl.keystore.password=${ELASTIC_HTTP_KEYSTORE_PASSWORD:?Set ELASTIC_HTTP_KEYSTORE_PASSWORD}
       - xpack.security.transport.ssl.enabled=false
     healthcheck:
-      test: [ "CMD-SHELL", "curl -k -u elastic:password https://localhost:9200 >/dev/null 2>&1 || exit 1" ]
+      test: ["CMD-SHELL", "test \"$$(curl -sS --cacert config/certs/elastic-ca.cer --resolve elasticsearch:9200:127.0.0.1 -o /dev/null -w '%{http_code}' https://elasticsearch:9200/)\" = 401"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -80,9 +86,10 @@ services:
       dockerfile: service/userPoint/Dockerfile
     volumes:
       - ./service/userPoint/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -97,9 +104,10 @@ services:
     image: docker.io/matt7046/user-point-service:1.0.0
     volumes:
       - ./service/userPoint/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -117,9 +125,10 @@ services:
       dockerfile: service/activity/Dockerfile
     volumes:
       - ./service/activity/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -134,9 +143,10 @@ services:
     image: docker.io/matt7046/activity-service:1.0.0
     volumes:
       - ./service/activity/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -154,9 +164,10 @@ services:
       dockerfile: service/auth/Dockerfile
     volumes:
       - ./service/auth/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
-      - .env     
+      - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -171,9 +182,10 @@ services:
     image: docker.io/matt7046/auth-service:1.0.0
     volumes:
       - ./service/auth/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
-      - .env     
+      - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -191,9 +203,10 @@ services:
       dockerfile: service/notification/Dockerfile
     volumes:
       - ./service/notification/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -208,9 +221,10 @@ services:
     image: docker.io/matt7046/notification-service:1.0.0
     volumes:
       - ./service/notification/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -228,9 +242,10 @@ services:
       dockerfile: service/image/Dockerfile
     volumes:
       - ./service/image/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
@@ -245,15 +260,19 @@ services:
     image: docker.io/matt7046/image-service:1.0.0
     volumes:
       - ./service/image/src/main/resources/certificate:/app/certificate
-      - ./elasticsearch/certs:/app/elasticsearch/certs:ro
+      - ./elasticsearch/certs/elastic-client.p12:/app/elasticsearch/certs/elastic-client.p12:ro
     env_file:
       - .env
+    environment: *backend-environment
     networks:
       app-network:
         aliases:
           - image-service
 
 volumes:
+  rabbitdata:
+    name: ${RABBITMQ_DATA_VOLUME:-backend_rabbitdata}
+    external: ${RABBITMQ_VOLUME_EXTERNAL:-false}
   esdata:     
 
 networks:
