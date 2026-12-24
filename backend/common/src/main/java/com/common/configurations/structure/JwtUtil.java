@@ -29,6 +29,7 @@ public class JwtUtil {
 
     public Claims validateToken(String token) {
         return Jwts.parser()
+                .zip().clear().and()
                 .verifyWith(propertiesKey.getSecretKey())
                 .build()
                 .parseSignedClaims(token)
