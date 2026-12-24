@@ -5,6 +5,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 
 class AccountPasswordsTest {
+    @Test void migrateWithoutRecoveringPasswords() {
+        String wrapped = AccountPasswords.protectLegacy("oldfixture");
+        assertTrue(AccountPasswords.legacy(wrapped));
+        assertTrue(AccountPasswords.matches("fixture", wrapped, s -> "old" + s));
+        assertFalse(AccountPasswords.matches("other", wrapped, s -> "old" + s));
+        assertThrows(IllegalArgumentException.class, () -> AccountPasswords.protectLegacy(wrapped));
+        assertThrows(IllegalArgumentException.class, () -> AccountPasswords.protectLegacy(""));
+    }
     @Test void newPasswordsHaveIndependentSaltsAndNoLegacyFallback() {
         String raw = "private fixture".repeat(7);
         String hash = AccountPasswords.hash(raw);

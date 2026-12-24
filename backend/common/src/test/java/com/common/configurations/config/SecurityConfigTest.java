@@ -61,6 +61,18 @@ class SecurityConfigTest {
     @Autowired JwtUtil tokens;
     WebTestClient client;
 
+    @Test void cookieRequiresTrustedOriginAndAppHeader() {
+        for (String origin : java.util.List.of("https://third.example", "https://other.invalid")) {
+            client.post().uri("/api/auth/token").cookie(BrowserSessions.COOKIE, "fixture")
+                    .header(HttpHeaders.ORIGIN, origin).contentType(MediaType.APPLICATION_JSON)
+                    .bodyValue("{}").exchange().expectStatus().isForbidden();
+        }
+        client.post().uri("/api/auth/token").cookie(BrowserSessions.COOKIE, "fixture")
+                .header(HttpHeaders.ORIGIN, "https://third.example").header("X-Colors-App", "1")
+                .contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
+                .exchange().expectStatus().isOk();
+    }
+
     @BeforeEach
     void setup() {
         client = WebTestClient.bindToApplicationContext(context).configureClient().baseUrl("https://api.example").build();

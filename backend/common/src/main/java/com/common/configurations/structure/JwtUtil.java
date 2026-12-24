@@ -28,7 +28,7 @@ public class JwtUtil {
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .subject(subject)
                 .issuedAt(now)
-                .expiresAt(now.plusSeconds(3600))
+                .expiresAt(now.plusSeconds(120))
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         NimbusJwtEncoder encoder = new NimbusJwtEncoder(new ImmutableSecret<>(propertiesKey.getSecretKey()));

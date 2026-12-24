@@ -1,7 +1,6 @@
 package com.authService.processor;
 
 import com.authService.service.AuthService;
-import com.common.configurations.structure.JwtUtil;
 import com.authService.dto.LoginRequest;
 import com.authService.dto.LoginResponse;
 import com.common.dto.structure.ResponseDTO;
@@ -17,8 +16,6 @@ import java.util.List;
 @Component
 public class UserAuthPointsProcessor {
 
-    @Autowired
-    JwtUtil jwtUtil;
 
     @Autowired
     AuthService authService;
@@ -31,9 +28,8 @@ public class UserAuthPointsProcessor {
                 .filter(valid -> valid)
                 .map(ignored -> {
                     String email = loginRequest.getEmail();
-                    String token = jwtUtil.generateToken(email);
                     LoginResponse body = new LoginResponse();
-                    body.setToken(token);
+                    body.setAuthenticated(true);
                     body.setEmail(email);
                     return new ResponseDTO(body, ActivityHttpStatus.OK.value(),
                             new ArrayList<>());

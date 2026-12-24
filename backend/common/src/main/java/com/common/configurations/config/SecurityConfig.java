@@ -33,6 +33,9 @@ import com.common.configurations.structure.PropertiesKey;
 @EnableWebFluxSecurity
 public class SecurityConfig {
 
+    @Autowired(required = false)
+    BrowserSessions browserSessions;
+
     @Autowired
     PropertiesKey propertiesKey;
 
@@ -106,6 +109,17 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, allAddress).permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .bearerTokenConverter(exchange -> {
+                            // Internal service calls continue to use a signed bearer.
+                            if (exchange.getRequest().getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
+                                return new org.springframework.security.oauth2.server.resource.web.server.authentication
+                                        .ServerBearerTokenAuthenticationConverter().convert(exchange);
+                            }
+                            if (browserSessions == null || tokenAddress.equals(exchange.getRequest().getPath().value()))
+                                return reactor.core.publisher.Mono.empty();
+                            return browserSessions.resolve(exchange)
+                                    .map(org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken::new);
+                        })
                         .jwt(Customizer.withDefaults()))
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.requireCsrfProtectionMatcher(exchange ->
@@ -114,6 +128,17 @@ public class SecurityConfig {
                                 return ServerWebExchangeMatcher.MatchResult.notMatch();
                             }
                             HttpHeaders headers = exchange.getRequest().getHeaders();
+                            String origin = headers.getOrigin();
+                            if (origin != null && !List.of(address1, address2, address3).contains(origin))
+                                return ServerWebExchangeMatcher.MatchResult.match();
+                            if (exchange.getRequest().getCookies().containsKey(BrowserSessions.COOKIE)
+                                    && headers.getFirst(HttpHeaders.AUTHORIZATION) == null) {
+                                if (origin != null && origin.equals(address3)
+                                        && "1".equals(headers.getFirst("X-Colors-App"))) {
+                                    return ServerWebExchangeMatcher.MatchResult.notMatch();
+                                }
+                                return ServerWebExchangeMatcher.MatchResult.match();
+                            }
                             // Bearer credentials are sent explicitly in a non-safelisted header,
                             // and Spring must still validate them on every protected request.
                             String authorization = headers.getFirst(HttpHeaders.AUTHORIZATION);

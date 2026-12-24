@@ -27,7 +27,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { getToken } from '../../general/service/AuthService';
 import { isUserValorizzato } from '@/context/UserContext';
-import { baseStore } from '../../general/structure/BaseStore';
+
 import {
   CLIENT_FACEBOOK,
   CLIENT_GITHUB,
@@ -270,7 +270,7 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
       { email: currentUser.emailUserCurrent, password: "password", googleLogin: false },
       (message: any) => showMessage(setOpen, setMessage, message, true)
     ).then((tokenData) => {
-      baseStore.setToken(tokenData?.jsonText?.token);
+      if (!tokenData?.jsonText?.authenticated) return;
       setCurrentUser({ _id: undefined, ...currentUser });
       showDialog(loginType, false);
     });
@@ -383,7 +383,7 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
           googleLogin: true,
           googleAccessToken: accessToken
         }, (message: any) => showMessage(setOpen, setMessage, message, true)).then(tokenData => {
-          baseStore.setToken(tokenData?.jsonText?.token);
+          if (!tokenData?.jsonText?.authenticated) return;
           setEmailLogin(userDataGoogle.email ?? '');
 
           //setUser({ ...userData, type: 1 });
@@ -415,11 +415,9 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
         setLoading,
       );
       const email = tokenData?.jsonText?.email as string | undefined;
-      const token = tokenData?.jsonText?.token as string | undefined;
-      if (!email || !token) {
+      if (!email || !tokenData?.jsonText?.authenticated) {
         return;
       }
-      baseStore.setToken(token);
       const userDataGithub: CurrentUserState = {
         _id: undefined,
         email,
@@ -545,7 +543,7 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
         (message: any) => showMessage(setOpen, setMessage, message, true),
         setLoading,
       ).then((tokenData) => {
-        baseStore.setToken(tokenData?.jsonText?.token);
+        if (!tokenData?.jsonText?.authenticated) return;
         setEmailLogin(userDataFacebook.email ?? "");
         setCurrentUser(userDataFacebook);
         showDialog(1, true, userDataFacebook);
@@ -621,7 +619,7 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
     }
     const user = { _id: undefined, email: emailLogin, password: passwordLogin }
     getToken({ email: user.email, password: user.password, googleLogin: false }, (message: any) => showMessage(setOpen, setMessage, message, true)).then(tokenData => {
-      baseStore.setToken(tokenData?.jsonText?.token);
+      if (!tokenData?.jsonText?.authenticated) return;
       oldLogin(user).then(x => {
         if (x?.jsonText?.type !== undefined && x?.jsonText?.type !== null) {
           const currentUser = x.jsonText;

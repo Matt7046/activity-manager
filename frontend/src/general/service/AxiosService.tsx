@@ -17,29 +17,18 @@ const alertRequestError = (
 };
 
 const apiClient = () => {
-  const token = localStorage.getItem('token');
-
-
+  // Retire the obsolete storage key without reading the old credential.
+  try { localStorage.removeItem('token'); } catch { /* storage disabled */ }
   return axios.create({
     baseURL: apiConfig.baseURL,
     timeout: 20000,
-    headers: {
-      //'Content-Type': 'application/json',
-      'Authorization': token ? `Bearer ${token}` : '',
-    },
+    headers: { 'X-Colors-App': '1' },
   });
+};
 
-}
+const apiClientPublic = apiClient;
+export const endSession = (all = false) => apiClient().post('auth/logout', {}, { params: { all } });
 
-
-
-const apiClientPublic = () => {
-  return axios.create({
-    baseURL: apiConfig.baseURL,
-    timeout: 20000,
-  });
-
-}
 // Funzione per ottenere dati dall'API
 export const getData = async (endpoint: string, data: any, setLoading?: (loading: boolean) => void,
   funzioneMessage?: (message?: TypeMessage) => void, showSuccess?: boolean
