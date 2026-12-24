@@ -1,9 +1,8 @@
 package com.common.configurations.config;
 
-import java.time.Instant;
 
 import com.common.configurations.structure.PropertiesKey;
-import io.jsonwebtoken.Jwts;
+import com.common.configurations.structure.JwtUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,7 +45,7 @@ class SecurityConfigTest {
 
     @Configuration
     @EnableWebFlux
-    @Import({SecurityConfig.class, PropertiesKey.class, TestController.class})
+    @Import({SecurityConfig.class, PropertiesKey.class, JwtUtil.class, TestController.class})
     static class TestConfig {
     }
 
@@ -59,7 +58,7 @@ class SecurityConfigTest {
     }
 
     @Autowired ApplicationContext context;
-    @Autowired PropertiesKey keys;
+    @Autowired JwtUtil tokens;
     WebTestClient client;
 
     @BeforeEach
@@ -115,9 +114,7 @@ class SecurityConfigTest {
 
     @Test
     void protectedMutationRequiresAValidBearerOnEveryRequest() {
-        String jwt = Jwts.builder().subject("test@example.invalid")
-                .expiration(java.util.Date.from(Instant.now().plusSeconds(120)))
-                .signWith(keys.getSecretKey()).compact();
+        String jwt = tokens.generateToken("test@example.invalid");
         client.post().uri("/api/protected").headers(h -> h.setBearerAuth(jwt))
                 .contentType(MediaType.APPLICATION_JSON).bodyValue("{}")
                 .exchange().expectStatus().isOk()
