@@ -317,7 +317,7 @@ public class UserPointService {
         Query query = Query.query(Criteria.where("email").is(input.getEmailUserCurrent()).and("status").is(1));
         if (mongo.updateFirst(query, passwordUpdate(raw), UserPoint.class).getMatchedCount() != 1)
             throw new IllegalStateException("Account unavailable");
-        BrowserSessions.invalidate(mongo, input.getEmailUserCurrent());
+        BrowserSessions.invalidate(mongo, normalizedPlainEmail(input.getEmailUserCurrent()));
     }
 
     private Update passwordUpdate(String raw) {
@@ -336,7 +336,7 @@ public class UserPointService {
                 .and("status").is(1).and("recoveryUntil").gt(new Date()));
         UserPoint changed = mongo.findAndModify(current, update, UserPoint.class);
         if (changed == null) return false;
-        BrowserSessions.invalidate(mongo, changed.getEmail());
+        BrowserSessions.invalidate(mongo, normalizedPlainEmail(changed.getEmail()));
         return true;
     }
 
