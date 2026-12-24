@@ -1,5 +1,6 @@
 package com.userPointService.controller;
 
+import org.springframework.web.bind.annotation.RequestHeader;
 import com.common.dto.user.UserPointDTO;
 import com.common.dto.user.UserPointWithChildDTO;
 import com.common.dto.structure.ResponseDTO;
@@ -50,8 +51,10 @@ public class UserPointController {
     }
 
     
-      @PostMapping("/dati/user/reset/password")
-    public Mono<ResponseDTO> resetPassword(@RequestBody UserPointDTO userPointDTO) {
+    @PostMapping("/dati/user/reset/password")
+    public Mono<ResponseDTO> resetPassword(@RequestBody UserPointDTO userPointDTO,
+            @RequestHeader(name = "X-Recovery-Code", required = false) String code) {
+        if (code != null) return processor.completeRecovery(code, userPointDTO);
         return processor.resetPassword(userPointDTO);
     }
 

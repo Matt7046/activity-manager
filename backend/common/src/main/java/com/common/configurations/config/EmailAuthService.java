@@ -14,12 +14,12 @@ public class EmailAuthService {
         this.emailProperties = emailProperties;
     }
 
-    public void sendEmail(String toEmail, String subject, String temporaryPassword) {
+    public void sendEmail(String toEmail, String subject, String message) {
         if (!emailProperties.isOperational()) {
             emailSender.sendHtml(toEmail, subject, "");
             return;
         }
-        String html = EmailHtmlTemplates.passwordEmail(subject, temporaryPassword);
+        String html = EmailHtmlTemplates.serviceEmail(subject, message);
         emailSender.sendHtml(toEmail, subject, html);
     }
 }

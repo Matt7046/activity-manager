@@ -53,11 +53,8 @@ public class InternalAccessController {
     public Mono<ResponseEntity<Void>> familyTransfer(@RequestBody FamilyTransferCheckRequest request) {
         return jwt()
                 .flatMap(jwt -> Mono.fromCallable(() -> {
-                    log.info("INTERNAL family-transfer check - jwtSubject='{}', actorEmail='{}', targetEmail='{}'",
-                            jwt.getSubject(), request.getActorEmail(), request.getTargetEmail());
                     accessService.requireFamilyPointsTransfer(jwt.getSubject(), request.getActorEmail(),
                             request.getTargetEmail());
-                    log.info("INTERNAL family-transfer check PASSED - jwtSubject='{}'", jwt.getSubject());
                     return ResponseEntity.ok().<Void>build();
                 }));
     }

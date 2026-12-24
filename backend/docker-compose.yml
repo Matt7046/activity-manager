@@ -2,6 +2,11 @@ version: '3.8'
 
 services:
   frontend-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: docker.io/matt7046/frontend:1.0.1
     # In produzione Next.js gira sulla 3000
     expose:
@@ -15,6 +20,11 @@ services:
     restart: always
 
   frontend-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     image: docker.io/matt7046/frontend:1.0.1
     expose:
       - "3000"
@@ -27,6 +37,18 @@ services:
     restart: always
 
   rabbitmq:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+    restart: unless-stopped
     image: rabbitmq:3-management
     container_name: rabbitmq
     ports:
@@ -38,6 +60,12 @@ services:
       - app-network
 
   elasticsearch:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     image: docker.elastic.co/elasticsearch/elasticsearch:8.9.0
     container_name: elasticsearch
     environment:
@@ -65,11 +93,17 @@ services:
 
   # --- MICROSERVIZI ---
   user-point-service-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/user-point-service:1.0.0
     volumes:
       - ./service/userPoint/src/main/resources/certificate:/app/certificate
@@ -82,11 +116,17 @@ services:
           - user-point-service
 
   user-point-service-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/user-point-service:1.0.0
     volumes:
       - ./service/userPoint/src/main/resources/certificate:/app/certificate
@@ -99,11 +139,17 @@ services:
           - user-point-service
 
   activity-service-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/activity-service:1.0.0
     volumes:
       - ./service/activity/src/main/resources/certificate:/app/certificate
@@ -116,11 +162,17 @@ services:
           - activity-service
 
   activity-service-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/activity-service:1.0.0
     volumes:
       - ./service/activity/src/main/resources/certificate:/app/certificate
@@ -133,11 +185,17 @@ services:
           - activity-service
 
   auth-service-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/auth-service:1.0.0
     volumes:
       - ./service/auth/src/main/resources/certificate:/app/certificate
@@ -150,11 +208,17 @@ services:
           - auth-service
 
   auth-service-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/auth-service:1.0.0
     volumes:
       - ./service/auth/src/main/resources/certificate:/app/certificate
@@ -167,11 +231,17 @@ services:
           - auth-service
 
   notification-service-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/notification-service:1.0.0
     volumes:
       - ./service/notification/src/main/resources/certificate:/app/certificate
@@ -184,11 +254,17 @@ services:
           - notification-service
 
   notification-service-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/notification-service:1.0.0
     volumes:
       - ./service/notification/src/main/resources/certificate:/app/certificate
@@ -201,11 +277,17 @@ services:
           - notification-service
 
   image-service-1:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/image-service:1.0.0
     volumes:
       - ./service/image/src/main/resources/certificate:/app/certificate
@@ -218,11 +300,17 @@ services:
           - image-service
 
   image-service-2:
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
     depends_on:
       elasticsearch:
         condition: service_healthy
       rabbitmq:
-        condition: service_started
+        condition: service_healthy
     image: docker.io/matt7046/image-service:1.0.0
     volumes:
       - ./service/image/src/main/resources/certificate:/app/certificate

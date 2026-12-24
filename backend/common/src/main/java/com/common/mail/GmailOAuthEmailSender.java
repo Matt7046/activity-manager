@@ -65,29 +65,11 @@ public class GmailOAuthEmailSender implements EmailSender {
 
             Message message = new Message().setRaw(encoded);
             gmail.users().messages().send("me", message).execute();
-            log.info("[email] Gmail API (OAuth) inviata a {}", toEmail);
+            log.info("[email] Gmail API invio completato");
         } catch (GoogleJsonResponseException e) {
-            throw new IllegalStateException(
-                    "Gmail API errore " + e.getStatusCode() + ": " + e.getDetails(), e);
+            throw new IllegalStateException("Gmail API HTTP " + e.getStatusCode());
         } catch (Exception e) {
-            throw new IllegalStateException(
-                    "Invio email Gmail OAuth fallito verso " + toEmail + " – " + oauthHint(e), e);
+            throw new IllegalStateException("Invio email non riuscito");
         }
-    }
-
-    private static String oauthHint(Throwable e) {
-        Throwable root = e;
-        while (root.getCause() != null) {
-            root = root.getCause();
-        }
-        if ("GoogleAuthException".equals(root.getClass().getSimpleName()) && root.getMessage() != null) {
-            return root.getMessage();
-        }
-        String msg = root.getMessage();
-        if (msg != null && msg.contains("oauth2.googleapis.com/token")) {
-            return "token OAuth non valido: rigenera GMAIL_OAUTH_REFRESH_TOKEN con lo stesso "
-                    + "GMAIL_OAUTH_CLIENT_ID/SECRET (non usare il client Playground 407408718192)";
-        }
-        return msg != null ? msg : root.getClass().getSimpleName();
     }
 }

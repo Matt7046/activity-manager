@@ -15,9 +15,11 @@ public abstract class PointMapper {
     EncryptDecryptConverter encryptDecryptConverter;
 
     @Mapping(target = "nameImage", ignore = true)
+    @Mapping(target = "password", ignore = true)
     public abstract PointDTO toDTO(Point point);
 
     @Mapping(target = "nameImages", ignore = true)
+    @Mapping(target = "password", ignore = true)
     public abstract Point fromDTO(PointDTO dto);
 
     @AfterMapping
@@ -25,18 +27,12 @@ public abstract class PointMapper {
         if (point.getEmail() != null && !point.getEmail().isBlank()) {
             dto.setEmail(encryptDecryptConverter.decrypt(point.getEmail()));
         }
-        if (point.getPassword() != null && !point.getPassword().isBlank()) {
-            dto.setPassword(encryptDecryptConverter.decrypt(point.getPassword()));
-        }
     }
 
     @AfterMapping
     protected void encryptField(PointDTO dto, @MappingTarget Point point) {
         if (dto.getEmail() != null && !dto.getEmail().isBlank()) {
             point.setEmail(encryptDecryptConverter.convert(dto.getEmail()));
-        }
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            point.setPassword(encryptDecryptConverter.convert(dto.getPassword()));
         }
     }
 }

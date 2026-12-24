@@ -32,7 +32,7 @@ public class LogActivityWebService {
                 .bodyToMono(ResponseDTO.class)
                 .doOnError(error -> {
                     // Log dell'errore
-                    System.out.println("Errore durante il salvataggio dei punti: " + error.getMessage());
+                    System.out.println("Errore durante il salvataggio dei punti");
                     // Qui potresti anche inviare un evento di errore se vuoi
                 })
                 .doOnSuccess(response -> {

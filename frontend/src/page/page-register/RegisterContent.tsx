@@ -115,7 +115,10 @@ const RegisterContent: React.FC<RegisterContentProps> = ({ user, alertConfig, is
         </p>
       </div>
 
-      <div className="register-section-card">
+      <p className="my-3 text-sm">Usa solo caselle di prova che controlli. I profili collegati possono condividere attività e punti. Evita dati e foto di minori reali.{' '}
+                <a className="underline" href="https://colorsdev.tech/privacy/">Privacy</a> ·{' '}
+                <a className="underline" href="https://colorsdev.tech/termini/">Termini</a></p>
+              <div className="register-section-card">
         <div className="box-register space-y-4">
           <FormField
             id="register-email"

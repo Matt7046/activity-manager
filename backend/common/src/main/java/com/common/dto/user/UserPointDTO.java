@@ -15,6 +15,7 @@ public class UserPointDTO implements InterfaceDTO {
     private String _id; // Identificatore unico
     private String email;
     private String emailChild;
+    @lombok.ToString.Exclude
     private String password;
     private Integer points;
     private List<PointDTO> pointFigli;

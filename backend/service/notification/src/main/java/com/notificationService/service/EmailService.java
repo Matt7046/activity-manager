@@ -1,5 +1,12 @@
 package com.notificationService.service;
 
+import com.common.security.AccountPasswords;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import java.util.Date;
+import java.time.Instant;
 import com.common.configurations.config.EmailAuthService;
 import com.common.configurations.encrypt.EncryptDecryptConverter;
 import com.common.data.user.UserPoint;
@@ -16,6 +23,24 @@ public class EmailService {
 
     @Autowired
     private EmailAuthService mailSenderService;
+    @Autowired
+    private MongoTemplate mongo;
+
+    private void sendLink(String encryptedEmail) {
+        if (encryptedEmail == null || encryptedEmail.isBlank()) return;
+        Instant now = Instant.now();
+        Criteria available = new Criteria().orOperator(Criteria.where("recoveryIssued").exists(false),
+                Criteria.where("recoveryIssued").lt(Date.from(now.minusSeconds(90))));
+        Query query = Query.query(Criteria.where("email").is(encryptedEmail).and("status").is(1))
+                .addCriteria(available);
+        String code = AccountPasswords.issueCode();
+        Update update = new Update().set("recoveryDigest", AccountPasswords.digest(code))
+                .set("recoveryIssued", Date.from(now)).set("recoveryUntil", Date.from(now.plusSeconds(1200)));
+        if (mongo.updateFirst(query, update, UserPoint.class).getModifiedCount() == 1) {
+            mailSenderService.sendEmail(encryptDecryptConverter.decrypt(encryptedEmail),
+                    "Imposta la password di Activity Manager", "https://activity-manager.colorsdev.tech/recover#" + code);
+        }
+    }
 
     @Autowired
     private EncryptDecryptConverter encryptDecryptConverter;
@@ -24,14 +49,7 @@ public class EmailService {
     public UserPoint sendPasswordEmailChild(UserPoint userPoint, List<UserPoint> userChild,
             List<String> addedChildEmailsPlain) {
         if (userChild != null && !userChild.isEmpty()) {
-            userChild.forEach(x -> {
-                try {
-                    mailSenderService.sendEmail(encryptDecryptConverter.decrypt(x.getEmail()), "Nuovo utente",
-                            encryptDecryptConverter.decrypt(x.getPassword()));
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
+            userChild.forEach(child -> sendLink(child.getEmail()));
         }
         List<String> parentSummary = addedChildEmailsPlain;
         if ((parentSummary == null || parentSummary.isEmpty()) && userChild != null && !userChild.isEmpty()) {
@@ -62,13 +80,8 @@ public class EmailService {
     }
 
     @Transactional
-    public UserPoint sendPasswordEmail(UserPoint userPoint)  {
-            try {
-                mailSenderService.sendEmail(encryptDecryptConverter.decrypt(userPoint.getEmail()), "Reset Password",encryptDecryptConverter.decrypt(userPoint.getPassword()));
-            } catch (Exception e) {
-                throw new RuntimeException(e);
-            }
-        
+    public UserPoint sendPasswordEmail(UserPoint userPoint) {
+        sendLink(userPoint.getEmail());
         return userPoint;
     }
 }

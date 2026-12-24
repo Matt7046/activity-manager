@@ -18,6 +18,8 @@ public class UserPoint {
     @Id
     private String _id;
     private String email;
+    @lombok.ToString.Exclude
+    @com.fasterxml.jackson.annotation.JsonIgnore
     private String password;
     private Integer type;
     private List<String> emailFigli;

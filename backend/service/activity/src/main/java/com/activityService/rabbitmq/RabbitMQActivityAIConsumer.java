@@ -69,11 +69,7 @@ public class RabbitMQActivityAIConsumer {
             }).doOnError(error -> {
             // Invia l'evento dopo il salvataggio del log in modo asincrono
             Mono.fromRunnable(() -> {
-                log.warn("[search.ai.queue] categorizzazione GPT fallita per activityId={} nome=\"{}\" — {}: {}",
-                        event._id(),
-                        event.nome(),
-                        error.getClass().getSimpleName(),
-                        error.getMessage());
+                log.warn("[search.ai.queue] classificazione non riuscita");
                 ActivityEnrichedEvent eventEnriched = new ActivityEnrichedEvent(
                         event._id(),
                         event.subTesto(),
