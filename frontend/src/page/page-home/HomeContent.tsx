@@ -781,6 +781,9 @@ const GoogleAuthComponent: React.FC<HomeContentProps> = ({ homeConfig }) => {
                 />
               </div>
 
+              <p className="my-3 text-sm">Demo per dati fittizi e caselle di prova.{' '}
+                <a className="underline" href="https://colorsdev.tech/privacy/">Privacy</a> ·{' '}
+                <a className="underline" href="https://colorsdev.tech/termini/">Termini</a></p>
               <Button className="login-button w-full" onClick={handleLogin}>
                 <Trans id="accedi" />
               </Button>

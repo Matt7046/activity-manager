@@ -9,6 +9,6 @@ public class DisabledEmailSender implements EmailSender {
 
     @Override
     public void sendHtml(String toEmail, String subject, String htmlBody) {
-        log.info("[email] invio disabilitato – skip verso {} oggetto \"{}\"", toEmail, subject);
+        log.info("[email] invio disabilitato");
     }
 }

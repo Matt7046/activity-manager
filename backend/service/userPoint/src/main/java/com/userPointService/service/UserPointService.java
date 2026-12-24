@@ -1,5 +1,11 @@
 package com.userPointService.service;
 
+import com.common.security.AccountPasswords;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import java.util.Date;
 import com.common.configurations.encrypt.EncryptDecryptConverter;
 import com.common.data.user.FiglioLink;
 import com.common.data.user.UserPoint;
@@ -21,13 +27,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class UserPointService {
     @Autowired
     private UserPointRepository userPointRepository;
+    @Autowired
+    private MongoTemplate mongo;
     @Autowired
     private EncryptDecryptConverter encryptDecryptConverter;
     @Autowired
@@ -281,9 +288,9 @@ public class UserPointService {
     }
 
     public UserPoint saveUser(UserPoint userPoint, List<UserPoint> userChild) {
-        UserPoint existsUser = userPointRepository.findUserByEmailAll(userPoint.getEmailUserCurrent());
+        UserPoint existsUser = userPointRepository.findUserByEmailAll(userPoint.getEmail());
         if (existsUser != null) {
-            userPoint.set_id(existsUser.get_id());
+            throw new IllegalStateException("Account already registered");
         }
         List<String> childEmails = userChild.stream()
                 .map(UserPoint::getEmail)
@@ -305,13 +312,27 @@ public class UserPointService {
         return userPoint;
     }
 
-    public UserPoint saveUserPassword(UserPoint userPoint) {
-        UserPoint existsUser = userPointRepository.findUserByEmailAll(userPoint.getEmailUserCurrent());
-        if (existsUser != null) {
-            existsUser.setPassword(userPoint.getPassword());
-        }
-        userPoint = userPointRepository.save(existsUser);
-        return userPoint;
+    public void saveUserPassword(UserPoint input, String raw) {
+        Query query = Query.query(Criteria.where("email").is(input.getEmailUserCurrent()).and("status").is(1));
+        if (mongo.updateFirst(query, passwordUpdate(raw), UserPoint.class).getMatchedCount() != 1)
+            throw new IllegalStateException("Account unavailable");
+    }
+
+    private Update passwordUpdate(String raw) {
+        return new Update().set("password", AccountPasswords.hash(raw))
+                .unset("recoveryDigest").unset("recoveryUntil").unset("recoveryIssued");
+    }
+
+    public boolean completeRecovery(String code, String raw) {
+        if (code == null || !code.matches("[A-Za-z0-9_-]{43}")
+                || !AccountPasswords.supported(raw) || raw.length() < 12) return false;
+        Criteria token = Criteria.where("recoveryDigest").is(AccountPasswords.digest(code))
+                .and("status").is(1);
+        if (!mongo.exists(Query.query(token.and("recoveryUntil").gt(new Date())), UserPoint.class)) return false;
+        Update update = passwordUpdate(raw);
+        Query current = Query.query(Criteria.where("recoveryDigest").is(AccountPasswords.digest(code))
+                .and("status").is(1).and("recoveryUntil").gt(new Date()));
+        return mongo.updateFirst(current, update, UserPoint.class).getModifiedCount() == 1;
     }
 
     public Integer getTypeUser(UserPoint point) {
@@ -366,13 +387,18 @@ public class UserPointService {
         return point;
     }
 
-    public UserPoint login(UserPoint userPointLogin) {
-        UserPoint existingUserPoint = userPointRepository.findByPointEmailAndPassword(userPointLogin.getEmail(),
-                userPointLogin.getPassword());
-        if (existingUserPoint == null) {
-            return new UserPoint();
+    public UserPoint login(UserPoint login, String raw) {
+        if (login.getEmail() == null || !AccountPasswords.supported(raw)) return null;
+        UserPoint user = userPointRepository.findUserByEmail(login.getEmail());
+        if (user == null || !AccountPasswords.matches(raw, user.getPassword(), encryptDecryptConverter::convert))
+            return null;
+        if (AccountPasswords.legacy(user.getPassword())) {
+            Query old = Query.query(Criteria.where("_id").is(user.get_id()).and("status").is(1)
+                    .and("password").is(user.getPassword()));
+            Update upgrade = new Update().set("password", AccountPasswords.hash(raw));
+            if (mongo.updateFirst(old, upgrade, UserPoint.class).getModifiedCount() != 1) return null;
         }
-        return existingUserPoint;
+        return user;
     }
 
     public UserPoint updateStatus(UserPoint userPointSave) {
@@ -444,8 +470,7 @@ public class UserPointService {
         }
         UserPoint child = new UserPoint();
         child.setEmail(emailEncrypted);
-        String tempPassword = UUID.randomUUID().toString().substring(0, 8);
-        child.setPassword(encryptDecryptConverter.convert(tempPassword));
+        child.setPassword(null);
         child.setPoints(100);
         child.setType(0);
         child.setStatus(1);

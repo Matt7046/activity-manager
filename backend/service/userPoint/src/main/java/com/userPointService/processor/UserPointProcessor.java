@@ -1,11 +1,11 @@
 package com.userPointService.processor;
 
+import com.common.security.AccountPasswords;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -129,13 +129,18 @@ public class UserPointProcessor {
 
     private ResponseDTO registerInternal(UserPointDTO userPointDTO) {
         UserPoint userPointSave = userPointMapper.fromDTO(userPointDTO);
+        if (userPointSave.getEmail() == null || !userPointSave.getEmail().equals(userPointSave.getEmailUserCurrent())
+                || userPointSave.getPointFigli() == null || userPointSave.getPointFigli().isEmpty()
+                || !AccountPasswords.supported(userPointDTO.getPassword())) {
+            return new ResponseDTO((Object) null, 400, new ArrayList<>());
+        }
+        userPointSave.setPassword(AccountPasswords.hash(userPointDTO.getPassword()));
         List<UserPoint> userChild = userPointSave.getPointFigli().stream().map(userPointToPointMapper::toChange)
                 .toList();
         userPointSave.setType(1);
         userPointSave.setStatus(1);
         userChild = userChild.stream().map(x -> {
-            String tempPassword = UUID.randomUUID().toString().substring(0, 8);
-            x.setPassword(encryptDecryptConverter.convert(tempPassword));
+            x.setPassword(null);
             x.setPoints(100);
             x.setType(0);
             x.setStatus(1);
@@ -158,16 +163,18 @@ public class UserPointProcessor {
         return Mono.fromCallable(() -> resetPasswordInternal(userPointDTO));
     }
 
+    public Mono<ResponseDTO> completeRecovery(String code, UserPointDTO dto) {
+        return Mono.fromCallable(() -> new ResponseDTO((Object) null,
+                userPointService.completeRecovery(code, dto.getPassword()) ? 200 : 400, new ArrayList<>()));
+    }
+
     private ResponseDTO resetPasswordInternal(UserPointDTO userPointDTO) {
         UserPoint userPointSave = userPointMapper.fromDTO(userPointDTO);
-        String tempPassword = UUID.randomUUID().toString().substring(0, 8);
         if (userPointSave.getEmailUserCurrent() != null) {
-            userPointSave = userPointService.getUserByEmail(userPointSave);
+            userPointSave = userPointService.findSelfByEmailUserCurrent(userPointSave);
             if (userPointSave != null) {
                 UserPointDTO dto = userPointMapper.toDTO(userPointSave);
-                dto.setPassword(tempPassword);
                 dto.setEmailUserCurrent(userPointDTO.getEmailUserCurrent());
-                saveUserPassword(dto);
                 inviaNotifica(dto, null, null);
             }
         }
@@ -179,7 +186,7 @@ public class UserPointProcessor {
     public Mono<ResponseDTO> login(UserPointDTO userPointDTO) {
         return Mono.fromCallable(() -> {
             UserPoint userPointLogin = userPointMapper.fromDTO(userPointDTO);
-            UserPoint userPointResponse = userPointService.login(userPointLogin);
+            UserPoint userPointResponse = userPointService.login(userPointLogin, userPointDTO.getPassword());
             if (userPointResponse == null || userPointResponse.getEmail() == null
                     || userPointResponse.get_id() == null) {
                 return new ResponseDTO((Object) null, 401,
@@ -218,9 +225,15 @@ public class UserPointProcessor {
 
     private void inviaNotifica(UserPointDTO userPointDTO, List<UserPoint> userChild, List<String> addedChildEmailsPlain) {
         List<UserPointDTO> userChildDTO = userChild == null ? null
-                : userChild.stream().map(userPointMapper::toDTO).collect(Collectors.toList());
+                : userChild.stream().map(child -> {
+                    UserPointDTO recipient = new UserPointDTO();
+                    recipient.setEmail(encryptDecryptConverter.decrypt(child.getEmail()));
+                    return recipient;
+                }).collect(Collectors.toList());
         UserPointWithChildDTO dto = new UserPointWithChildDTO();
-        dto.setUserPoint(userPointDTO);
+        UserPointDTO contact = new UserPointDTO();
+        contact.setEmail(userPointDTO.getEmail());
+        dto.setUserPoint(contact);
         dto.setUserPointChild(userChildDTO);
         dto.setAddedChildEmailsPlain(addedChildEmailsPlain);
         notificationComponent.inviaNotifica(dto, notificationExchange, routingKeyEmail);
@@ -239,7 +252,7 @@ public class UserPointProcessor {
     @Transactional
     public Mono<ResponseDTO> saveUserPassword(UserPointDTO userPointDTO, String principalEmail) {
         return Mono.fromCallable(() -> {
-            userPointAccessService.requireCanAccess(principalEmail, userPointDTO.getEmailUserCurrent());
+            userPointAccessService.requireSelf(principalEmail, userPointDTO.getEmailUserCurrent());
             return saveUserPasswordInternal(userPointDTO);
         });
     }
@@ -247,7 +260,7 @@ public class UserPointProcessor {
     public ResponseDTO saveUserPasswordInternal(UserPointDTO userPointDTO) {
         UserPoint userPointSave = userPointMapper.fromDTO(userPointDTO);
         if (userPointSave.getEmailUserCurrent() != null) {
-            userPointService.saveUserPassword(userPointSave);
+            userPointService.saveUserPassword(userPointSave, userPointDTO.getPassword());
         }
         return new ResponseDTO(new UserDTO(userPointSave.getType(), false, userPointDTO.getEmailUserCurrent(), null),
                 ActivityHttpStatus.OK.value(), new ArrayList<>());

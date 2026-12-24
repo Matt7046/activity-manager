@@ -39,12 +39,6 @@ public interface UserPointRepository extends MongoRepository<UserPoint, String> 
     @Query(value = "{ '$or': [ { 'email': ?0 }, {'emailFigli': {$in: [?0]}} ] }")
     UserPoint findFirstMatchByEmailOrFigli(String email);
 
-    @Query(value = "{ '$and': [ { 'email': ?0 }, { 'password': ?1 }, { 'status': 1 } ] }")
-    UserPoint findByPointEmailAndPassword(String email, String password);
-
-    @Query("{ 'pointFigli': { $elemMatch: { 'email': ?0, 'password': ?1 } } }")
-    UserPoint findByPointFigliEmailAndPassword(String email, String password);
-
     @Query("{ 'email': ?0 }")
     @Update("{ '$set': { 'status': ?1 } }")
     Integer updateStatus(String string, Integer status);

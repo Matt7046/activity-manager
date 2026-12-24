@@ -5,6 +5,7 @@ import com.common.dto.user.UserPointDTO;
 import com.common.security.EmailNormalization;
 import org.mapstruct.AfterMapping;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import com.common.data.user.UserPoint;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,8 +18,10 @@ public abstract class UserPointMapper {
     EncryptDecryptConverter encryptDecryptConverter;
 
 
+    @Mapping(target = "password", ignore = true)
     public abstract UserPointDTO toDTO(UserPoint points);
 
+    @Mapping(target = "password", ignore = true)
     public abstract UserPoint fromDTO(UserPointDTO userPointDto);
 
     public abstract List<UserPointDTO> toDTO(List<UserPoint> points);
@@ -35,9 +38,6 @@ public abstract class UserPointMapper {
         }
         if (point.getEmailChild() != null && !point.getEmailChild().isBlank()) {
             dto.setEmailChild(encryptDecryptConverter.decrypt(point.getEmailChild()));
-        }
-        if (point.getPassword() != null && !point.getPassword().isBlank()) {
-            dto.setPassword(encryptDecryptConverter.decrypt(point.getPassword()));
         }
         if (point.getEmailFigli() != null) {
             dto.setEmailFigli(
@@ -56,9 +56,6 @@ public abstract class UserPointMapper {
         if (dto.getEmailUserCurrent() != null && !dto.getEmailUserCurrent().isBlank()) {
             point.setEmailUserCurrent(
                     encryptDecryptConverter.convert(EmailNormalization.normalize(dto.getEmailUserCurrent())));
-        }
-        if (dto.getPassword() != null && !dto.getPassword().isBlank()) {
-            point.setPassword(encryptDecryptConverter.convert(dto.getPassword()));
         }
         if (dto.getEmailFigli() != null) {
             point.setEmailFigli(
