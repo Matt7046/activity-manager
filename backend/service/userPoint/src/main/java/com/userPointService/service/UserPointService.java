@@ -2,6 +2,7 @@ package com.userPointService.service;
 
 import com.common.security.AccountPasswords;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import com.common.configurations.config.BrowserSessions;
 import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
@@ -316,6 +317,7 @@ public class UserPointService {
         Query query = Query.query(Criteria.where("email").is(input.getEmailUserCurrent()).and("status").is(1));
         if (mongo.updateFirst(query, passwordUpdate(raw), UserPoint.class).getMatchedCount() != 1)
             throw new IllegalStateException("Account unavailable");
+        BrowserSessions.invalidate(mongo, input.getEmailUserCurrent());
     }
 
     private Update passwordUpdate(String raw) {
@@ -332,7 +334,10 @@ public class UserPointService {
         Update update = passwordUpdate(raw);
         Query current = Query.query(Criteria.where("recoveryDigest").is(AccountPasswords.digest(code))
                 .and("status").is(1).and("recoveryUntil").gt(new Date()));
-        return mongo.updateFirst(current, update, UserPoint.class).getModifiedCount() == 1;
+        UserPoint changed = mongo.findAndModify(current, update, UserPoint.class);
+        if (changed == null) return false;
+        BrowserSessions.invalidate(mongo, changed.getEmail());
+        return true;
     }
 
     public Integer getTypeUser(UserPoint point) {

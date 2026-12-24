@@ -9,7 +9,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LoginResponse implements InterfaceDTO {
-    private String token;
+    private boolean authenticated;
     /** Email soggetto JWT (utile dopo OAuth GitHub lato client). */
     private String email;
 }

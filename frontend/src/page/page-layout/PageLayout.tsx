@@ -67,7 +67,16 @@ const PageLayout: React.FC<PageLayoutProps> = ({
   const { user, setUser } = useUser();
   const { i18n } = useLingui();
 
-  const logout = (): void => {
+  const logout = async (): Promise<void> => {
+    const { endSession } = await import('../../general/service/AxiosService');
+    try {
+      await endSession(window.confirm('Vuoi uscire anche dagli altri dispositivi? Premi Annulla per uscire solo da questo.'));
+    } catch (error: any) {
+      if (error?.response?.status !== 401) {
+        window.alert('Uscita non confermata. Riprova per chiudere la sessione.');
+        return;
+      }
+    }
     googleLogout();
     setUser(null);
     SocketFamilyPoint.resetInstance();
