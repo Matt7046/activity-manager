@@ -16,6 +16,12 @@ public class ElasticsearchConfig extends ElasticsearchConfiguration {
     @Value("${spring.elasticsearch.uris}")
     private String elasticsearchUri;
 
+    @Value("${spring.elasticsearch.username}")
+    private String elasticsearchUsername;
+
+    @Value("${spring.elasticsearch.password}")
+    private String elasticsearchPassword;
+
     public ElasticsearchConfig(SslBundles sslBundles) {
         this.sslBundles = sslBundles;
     }
@@ -29,7 +35,7 @@ public class ElasticsearchConfig extends ElasticsearchConfiguration {
             .connectedTo(host)
             // Qui diciamo al client di usare il certificato che abbiamo nel bundle
             .usingSsl(sslBundles.getBundle("elastic-bundle").createSslContext())
-            .withBasicAuth("elastic", "password")
+            .withBasicAuth(elasticsearchUsername, elasticsearchPassword)
             .build();
     }
 }
