@@ -25,34 +25,40 @@ public class ImageProcessor {
     @Autowired
     UserPointImageSlots userPointImageSlots;
 
+    @Autowired
+    com.common.security.ResourceAccessClient access;
+
     public Mono<ResponseDTO> uploadImage(ImageDTO image) {
-        String publicId;
-        try {
-            publicId = userPointImageSlots.resolvePublicId(
-                    image.getNameImage(),
-                    image.getEmail(),
-                    image.getImageCardId());
-        } catch (BadRequestException ex) {
-            return Mono.error(ex);
+        if (image.getEmail() == null || image.getEmail().isBlank()) {
+            return Mono.error(new BadRequestException(imageMessages.uploadEmailMissing()));
         }
-        if (publicId == null || publicId.isBlank()) {
-            return Mono.error(new BadRequestException(imageMessages.uploadSlotRequired()));
-        }
+        return access.assertCanAccess(image.getEmail())
+                .then(Mono.fromCallable(() -> userPointImageSlots.buildPublicId(
+                        image.getEmail(), image.getImageCardId()))
+                        .subscribeOn(reactor.core.scheduler.Schedulers.boundedElastic()))
+                .flatMap(publicId -> uploadAuthorized(image, publicId));
+    }
+
+    private Mono<ResponseDTO> uploadAuthorized(ImageDTO image, String publicId) {
         image.setNameImage(publicId);
-            return DataBufferUtils.join(image.getFile().content())
-                    .flatMap(dataBuffer -> {
+        return DataBufferUtils.join(image.getFile().content())
+                .map(dataBuffer -> {
+                    try {
                         byte[] bytes = new byte[dataBuffer.readableByteCount()];
                         dataBuffer.read(bytes);
-                        DataBufferUtils.release(dataBuffer); // libera la memoria buffer
-                        return Mono.just(bytes);
-                    })
-                    .flatMap(bytes -> {
-                        try {
-                           UploadResultDTO result =  imageService.uploadImage(image, bytes);
-                            return Mono.just(new ResponseDTO(result, ActivityHttpStatus.OK.value(), new ArrayList<>()));
-                        } catch (IOException e) {
-                            return Mono.error(e);
-                        }
-                    });
-        }
+                        return bytes;
+                    } finally {
+                        DataBufferUtils.release(dataBuffer);
+                    }
+                })
+                .publishOn(reactor.core.scheduler.Schedulers.boundedElastic())
+                .flatMap(bytes -> {
+                    try {
+                        UploadResultDTO result = imageService.uploadImage(image, bytes);
+                        return Mono.just(new ResponseDTO(result, ActivityHttpStatus.OK.value(), new ArrayList<>()));
+                    } catch (IOException e) {
+                        return Mono.error(e);
+                    }
+                });
+    }
 }

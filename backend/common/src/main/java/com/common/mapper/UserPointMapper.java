@@ -22,6 +22,9 @@ public abstract class UserPointMapper {
     public abstract UserPointDTO toDTO(UserPoint points);
 
     @Mapping(target = "password", ignore = true)
+    @Mapping(target = "imageNamespace", ignore = true)
+    @Mapping(target = "imagesBySlot", ignore = true)
+    @Mapping(target = "figliLinks", ignore = true)
     public abstract UserPoint fromDTO(UserPointDTO userPointDto);
 
     public abstract List<UserPointDTO> toDTO(List<UserPoint> points);

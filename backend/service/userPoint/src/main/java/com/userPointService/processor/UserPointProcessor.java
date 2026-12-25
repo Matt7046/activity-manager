@@ -217,6 +217,9 @@ public class UserPointProcessor {
         return Mono.fromCallable(() -> {
             userPointAccessService.requireCanAccess(principalEmail, userPointDTO.getEmailUserCurrent());
             UserPoint points = userPointMapper.fromDTO(userPointDTO);
+            userPointAccessService.requireCanAccess(principalEmail,
+                    points.getEmailChild() != null && !points.getEmailChild().isBlank()
+                            ? points.getEmailChild() : points.getEmail());
             points = userPointService.saveUserImage(points);
             UserPointDTO subDTO = userPointMapper.toDTO(points);
             return new ResponseDTO(subDTO, ActivityHttpStatus.OK.value(), new ArrayList<>());

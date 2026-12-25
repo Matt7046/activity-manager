@@ -13,8 +13,8 @@ public class ImageDTO {
     FilePart file;
     Integer width;
     Integer height;
-    /** Slot card (0, 1, 2) se nameImage non è in form. */
+    /** Slot card (0, 1, 2) obbligatorio. */
     String imageCardId;
-    /** Email bambino in chiaro (fallback per public_id). */
+    /** Profilo cui appartiene lo slot. */
     String email;
 }

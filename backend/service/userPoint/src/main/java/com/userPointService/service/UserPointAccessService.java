@@ -44,7 +44,11 @@ public class UserPointAccessService {
         for (UserPoint tutor : tutors) {
             if (tutor != null && tutor.getEmail() != null) {
                 String emailTutor = encryptDecryptConverter.safeDecrypt(tutor.getEmail());
-                if (p.equals(EmailNormalization.normalize(emailTutor))) {
+                if (p.equals(EmailNormalization.normalize(emailTutor))
+                        && tutor.getFigliLinks() != null
+                        && tutor.getFigliLinks().stream().anyMatch(link -> link != null
+                        && Boolean.TRUE.equals(link.getCheck()) && link.getEmail() != null
+                        && r.equals(EmailNormalization.normalize(encryptDecryptConverter.safeDecrypt(link.getEmail()))))) {
                     return true;
                 }
             }

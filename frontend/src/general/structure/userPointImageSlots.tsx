@@ -1,6 +1,5 @@
 "use client";
 
-import { i18n } from "@lingui/core";
 import { IMAGE } from "./Constant";
 
 /** Tre slot immagine per bambino (card punti / log attività / log famiglia). */
@@ -10,20 +9,6 @@ export type UserPointImageSlotId = (typeof USER_POINT_IMAGE_SLOT_IDS)[number];
 
 export const sanitizeUserPointSlotId = (raw: string): string => {
   return raw.trim().replace(/\$/g, "_").replace(/\./g, "_");
-};
-
-/** public_id Cloudinary stabile: stesso slot = overwrite, non nuovo file. */
-export const userPointImagePublicId = (email: string, slotId: string): string => {
-  const slot = sanitizeUserPointSlotId(slotId);
-  if (!USER_POINT_IMAGE_SLOT_IDS.includes(slot as UserPointImageSlotId)) {
-    throw new Error(i18n._("image_upload_slot_invalid"));
-  }
-  const normalized = email.trim().toLowerCase();
-  if (!normalized) {
-    throw new Error(i18n._("image_upload_email_missing"));
-  }
-  const safeEmail = normalized.replace("@", "_").replace(/[^a-z0-9._-]/gi, "_");
-  return `userpoint/${safeEmail}/${slot}`;
 };
 
 const stripQuery = (path: string): string => path.split("?")[0] ?? path;

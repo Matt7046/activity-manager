@@ -151,6 +151,12 @@ public class UserPointService {
                 .collect(Collectors.toList());
     }
 
+    private boolean expiredInvite(UserPoint parent, String address) {
+        return Optional.ofNullable(parent.getFigliLinks()).orElse(List.of()).stream()
+                .anyMatch(link -> link != null && address.equals(link.getEmail())
+                        && link.expiredAt(java.time.Instant.now()));
+    }
+
     public List<String> findPendingParentEmailsPlain(String childEncEmail) {
         String childPlain = normalizedPlainEmail(childEncEmail);
         if (childPlain.isEmpty()) {
@@ -159,7 +165,7 @@ public class UserPointService {
         List<String> out = new ArrayList<>();
         for (UserPoint parent : findAllParentsHavingChild(childEncEmail)) {
             String figlioEnc = childEncInParentList(parent, childPlain);
-            if (figlioEnc != null && !isChildLinkConfirmedForParent(parent, figlioEnc)) {
+            if (figlioEnc != null && !expiredInvite(parent, figlioEnc) && !isChildLinkConfirmedForParent(parent, figlioEnc)) {
                 out.add(encryptDecryptConverter.decrypt(parent.getEmail()));
             }
         }
@@ -194,7 +200,7 @@ public class UserPointService {
             if (isChildLinkConfirmedForParent(parent, figlioEnc)) {
                 continue;
             }
-            if (selectedParentsPlain.contains(parentPlain)) {
+            if (!expiredInvite(parent, figlioEnc) && selectedParentsPlain.contains(parentPlain)) {
                 approveChildLinkForParent(parent, figlioEnc);
             } else {
                 removeChildFromParent(parent, figlioEnc);
@@ -208,6 +214,7 @@ public class UserPointService {
         for (FiglioLink fl : links) {
             if (childEncEmail.equals(fl.getEmail())) {
                 fl.setCheck(Boolean.TRUE);
+                fl.setPendingUntil(null);
                 updated = true;
                 break;
             }
@@ -283,7 +290,18 @@ public class UserPointService {
         for (String enc : newEmailList) {
             boolean isNew = added.contains(enc);
             boolean check = isNew ? false : Boolean.TRUE.equals(old.get(enc));
-            next.add(new FiglioLink(enc, check));
+            FiglioLink link = new FiglioLink(enc, check);
+            if (!isNew && !check) {
+                // Editing another field must not extend (or backdate) an invitation.
+                link.setPendingUntil(null);
+                for (FiglioLink current : Optional.ofNullable(existing.getFigliLinks()).orElse(List.of())) {
+                    if (current != null && enc.equals(current.getEmail())) {
+                        link.setPendingUntil(current.getPendingUntil());
+                        break;
+                    }
+                }
+            }
+            next.add(link);
         }
         existing.setFigliLinks(next);
     }
@@ -387,7 +405,7 @@ public class UserPointService {
             return point;
         }
         LinkedHashMap<String, String> map = mutableImagesBySlot(point);
-        map.put(cardId, userPointImageSlots.normalizeStoragePath(newPath));
+        map.put(cardId, userPointImageSlots.validatedPath(point.getImageNamespace(), cardId, newPath));
         point.setImagesBySlot(userPointImageSlots.trimToAllowedSlots(map));
         return point;
     }
