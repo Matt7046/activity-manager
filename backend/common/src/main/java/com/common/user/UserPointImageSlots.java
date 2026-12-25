@@ -10,6 +10,12 @@ import java.util.Map;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.data.mongodb.core.query.Update;
+import com.common.data.user.UserPoint;
+import java.util.UUID;
 
 /**
  * Tre slot immagine per utente bambino (card 0, 1, 2). Ogni slot ha un public_id Cloudinary fisso
@@ -42,32 +48,39 @@ public class UserPointImageSlots {
         return raw.trim().replace("$", "_").replace(".", "_");
     }
 
+    @Autowired
+    private MongoTemplate mongo;
+
+    // Assigned once per account. Never trust a client-supplied Cloudinary path.
     public String buildPublicId(String emailPlain, String slotId) {
         String slot = sanitizeSlotId(slotId);
-        if (!isAllowedSlot(slot)) {
-            throw new BadRequestException(imageMessages.uploadSlotInvalid());
-        }
-        String email = EmailNormalization.normalize(emailPlain);
-        if (email == null || email.isEmpty()) {
+        if (!isAllowedSlot(slot)) throw new BadRequestException(imageMessages.uploadSlotInvalid());
+        String email = EmailNormalization.normalize(encryptDecryptConverter.safeDecrypt(emailPlain));
+        if (email == null || email.isBlank()) throw new BadRequestException(imageMessages.uploadEmailMissing());
+        String stored = encryptDecryptConverter.storageForm(email);
+        Criteria account = Criteria.where("email").is(stored).and("status").is(1);
+        mongo.updateFirst(Query.query(new Criteria().andOperator(account,
+                        Criteria.where("imageNamespace").is(null))),
+                new Update().set("imageNamespace", UUID.randomUUID().toString()), UserPoint.class);
+        Query query = Query.query(account);
+        query.fields().include("imageNamespace");
+        UserPoint owner = mongo.findOne(query, UserPoint.class);
+        if (owner == null || owner.getImageNamespace() == null)
             throw new BadRequestException(imageMessages.uploadEmailMissing());
-        }
-        String safeEmail = email.replace('@', '_').replaceAll("[^a-z0-9._-]", "_");
-        return "userpoint/" + safeEmail + "/" + slot;
+        return publicId(owner.getImageNamespace(), slot);
     }
 
-    /**
-     * Risolve il public_id da inviare a Cloudinary.
-     * Con email + slot usa sempre {@link #buildPublicId} (evita path legacy senza slot).
-     */
-    public String resolvePublicId(String nameImage, String emailPlain, String slotId) {
-        if (emailPlain != null && !emailPlain.isBlank() && slotId != null && !slotId.isBlank()) {
-            return buildPublicId(emailPlain, slotId);
-        }
-        if (nameImage != null && !nameImage.isBlank()) {
-            String path = encryptDecryptConverter.safeDecrypt(nameImage.trim());
-            return sanitizePublicId(path);
-        }
-        return null;
+    static String publicId(String namespace, String slot) {
+        return "userpoint/" + UUID.fromString(namespace) + "/" + slot;
+    }
+
+    public String validatedPath(String namespace, String slot, String value) {
+        String path = normalizeStoragePath(value);
+        if (namespace == null || !SLOT_IDS.contains(slot)
+                || !path.matches("v[0-9]+/" + java.util.regex.Pattern.quote(publicId(namespace, slot))
+                    + "\\.(?i:jpg|jpeg|png|gif|webp|bmp|svg|avif|heic)"))
+            throw new BadRequestException(imageMessages.uploadSlotInvalid());
+        return path;
     }
 
     /**

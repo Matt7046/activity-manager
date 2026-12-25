@@ -11,7 +11,6 @@ import { ButtonName, HttpStatus } from "../../general/structure/Constant";
 import {
   cloudinaryImageDeliveryUrl,
   cloudinaryPathFromUploadUrl,
-  userPointImagePublicId,
 } from "../../general/structure/userPointImageSlots";
 import { getDateStringRegularFormat, navigateRouting, ResponseI, showMessage, UserI } from "../../general/structure/Utils";
 import { ActivityLogI } from "../page-activity/Activity";
@@ -106,8 +105,6 @@ const UserPointContent: React.FC<PointsContentProps> = ({
 
   const saveImage = (imageCardId: string, image: FormData): Promise<string> => {
     const childEmail = user.emailChild || user.email;
-    const publicId = userPointImagePublicId(childEmail, imageCardId);
-    image.append("nameImage", publicId);
     image.append("imageCardId", imageCardId);
     image.append("email", childEmail);
 

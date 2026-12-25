@@ -28,6 +28,9 @@ public class UserPoint {
     private Integer points;
     /** Path immagine per id card (chiave = card id dal frontend). */
     private Map<String, String> imagesBySlot;
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    @lombok.ToString.Exclude
+    private String imageNamespace;
     private Integer status;
     /** Solo input in registrazione: non persistito su Mongo. */
     @Transient

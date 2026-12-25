@@ -26,7 +26,7 @@ public class EmailService {
     @Autowired
     private MongoTemplate mongo;
 
-    private void sendLink(String encryptedEmail) {
+    private void sendLink(String encryptedEmail, boolean invitation) {
         if (encryptedEmail == null || encryptedEmail.isBlank()) return;
         Instant now = Instant.now();
         Criteria available = new Criteria().orOperator(Criteria.where("recoveryIssued").exists(false),
@@ -38,7 +38,8 @@ public class EmailService {
                 .set("recoveryIssued", Date.from(now)).set("recoveryUntil", Date.from(now.plusSeconds(1200)));
         if (mongo.updateFirst(query, update, UserPoint.class).getModifiedCount() == 1) {
             mailSenderService.sendEmail(encryptDecryptConverter.decrypt(encryptedEmail),
-                    "Imposta la password di Activity Manager", "https://activity-manager.colorsdev.tech/recover#" + code);
+                    invitation ? "Invito famiglia" : "Imposta la password di Activity Manager",
+                    "https://activity-manager.colorsdev.tech/recover#" + code);
         }
     }
 
@@ -49,7 +50,7 @@ public class EmailService {
     public UserPoint sendPasswordEmailChild(UserPoint userPoint, List<UserPoint> userChild,
             List<String> addedChildEmailsPlain) {
         if (userChild != null && !userChild.isEmpty()) {
-            userChild.forEach(child -> sendLink(child.getEmail()));
+            userChild.forEach(child -> sendLink(child.getEmail(), true));
         }
         List<String> parentSummary = addedChildEmailsPlain;
         if ((parentSummary == null || parentSummary.isEmpty()) && userChild != null && !userChild.isEmpty()) {
@@ -81,7 +82,7 @@ public class EmailService {
 
     @Transactional
     public UserPoint sendPasswordEmail(UserPoint userPoint) {
-        sendLink(userPoint.getEmail());
+        sendLink(userPoint.getEmail(), false);
         return userPoint;
     }
 }

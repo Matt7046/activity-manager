@@ -12,6 +12,7 @@ public abstract class UserPointToPointMapper {
     @Mapping(target = "type", ignore = true)
     @Mapping(target = "emailFigli", ignore = true)
     @Mapping(target = "figliLinks", ignore = true)
+    @Mapping(target = "imageNamespace", ignore = true)
     @Mapping(target = "imagesBySlot", ignore = true)
     @Mapping(target = "status", ignore = true)
     @Mapping(target = "pointFigli", ignore = true)
